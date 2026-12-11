@@ -1,1 +1,8 @@
 openai
+chromadb
+fastapi
+dotenv
+pytest
+pydantic
+uvicorn
+httpx

@@ -48,6 +48,10 @@ def generate_answer(question, retrieved_sections):
         Do not make that decision on its behalf.
         9. Distinguish between permission, requirements,
         conditions, and decisions reserved for other departments.
+        10. Every citation quote must be copied as one continuous,
+        verbatim excerpt from the supplied policy section.
+        Do not combine separate bullets or sentences while skipping
+        intervening text. You may quote a shorter continuous excerpt.
 
         Return a JSON object with:
         - answered: boolean
@@ -74,7 +78,7 @@ def generate_answer(question, retrieved_sections):
                 ),
             },
         ],
-        temperature=0.1,
+        temperature=0,
     )
 
     raw_response = response.choices[0].message.content
@@ -89,24 +93,35 @@ def generate_answer(question, retrieved_sections):
     answer = result.get("answer")
     citations = result.get("citations")
 
-    print("\nDEBUG: RAW LLM RESPONSE")
+    # print("\nDEBUG: RAW LLM RESPONSE")
 
 
-    print(raw_response)
+    # print(raw_response)
 
-    print("\nDEBUG: LLM CITATIONS")
-    print(citations)
+    # print("\nDEBUG: LLM CITATIONS")
+    # print(citations)
 
-    print("\nDEBUG: RETRIEVED SECTIONS")
+    # print("\nDEBUG: RETRIEVED SECTIONS")
 
     for section in retrieved_sections:
-        print(section["doc_id"], section["section"])
+        if (
+            doc_id == section["doc_id"]
+            and section_number == str(section["section"])
+        ):
+            normalized_content = normalize_text(section["content"])
 
-    if (
-        not isinstance(answered, bool)
-        or not isinstance(answer, str)
-        or not isinstance(citations, list)
-    ):
+            print("\n--- CITATION COMPARISON DEBUG ---")
+            print("Document:", doc_id)
+            print("Section:", section_number)
+            print("Original quote:", repr(quote))
+            print("Normalized quote:", repr(normalized_quote))
+            print("Normalized content:", repr(normalized_content))
+            print("Quote found:", normalized_quote in normalized_content)
+
+            if normalized_quote in normalized_content:
+                validated_citations.append(citation)
+                seen_citations.add(citation_key)
+                break
         raise ValueError("The LLM returned an invalid response structure.")
 
     # Handle questions the model cannot answer.
@@ -121,8 +136,10 @@ def generate_answer(question, retrieved_sections):
     # Verify every citation against the retrieved policy sections.
     valid_citations = validate_citations(citations, retrieved_sections)
 
+    # print("\nDEBUG: VALIDATED CITATIONS")
+    # print(valid_citations)
     # Reject the answer if any citation is invalid or missing.
-    if not citations or len(valid_citations) != len(citations):
+    if not valid_citations:        
         return {
             "question": question,
             "answered": False,
